@@ -5,7 +5,7 @@
 (function (CS) {
   "use strict";
 
-  const { escapeHtml, formatDate, formatRuntime, getInitials } = CS.utils;
+  const { escapeHtml, formatDate, formatRuntime, formatTotalDuration, getInitials } = CS.utils;
   const { STATUS_LABELS, MAX_FAV_MOVIES, MAX_FAV_SERIES, AVATAR_COLORS } = CS.CONFIG;
 
   const HEART_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`;
@@ -274,9 +274,21 @@
       ? CS.storage.getSeasonBreakdown({ ...trackedItem, seasonsSummary: media.seasonsSummary?.length ? media.seasonsSummary : trackedItem.seasonsSummary })
       : null;
 
+    const avgEpMin = Number(active.runtime) || 0;
+    const totalEpCount = seasonBreakdown?.totalEpisodes || Number(active.totalEpisodes) || (media.episodes?.length || 0);
+    const totalSeriesMinutes = isSeries
+      ? (Number(media.totalMinutes) || Number(active.totalMinutes) || (avgEpMin > 0 && totalEpCount > 0 ? avgEpMin * totalEpCount : 0))
+      : 0;
+    const formattedTotalBinge = isSeries && totalSeriesMinutes > 0 ? formatTotalDuration(totalSeriesMinutes) : "";
+
     const metaParts = [];
     if (active.year) metaParts.push(`<span>${escapeHtml(active.year)}</span>`);
-    if (active.runtime) metaParts.push(`<span>${escapeHtml(formatRuntime(active.runtime))}</span>`);
+    if (isSeries) {
+      if (avgEpMin > 0) metaParts.push(`<span>${escapeHtml(formatRuntime(avgEpMin))} / ep avg</span>`);
+      if (formattedTotalBinge) metaParts.push(`<span>${escapeHtml(formattedTotalBinge)} total</span>`);
+    } else if (active.runtime) {
+      metaParts.push(`<span>${escapeHtml(formatRuntime(active.runtime))}</span>`);
+    }
     if (active.country) metaParts.push(`<span>${escapeHtml(active.country)}</span>`);
     if (active.showStatus) metaParts.push(`<span>${escapeHtml(active.showStatus)}</span>`);
 
@@ -586,7 +598,12 @@
               <div class="facts-list">
                 <div class="fact-row"><span class="fact-key">Type</span><span class="fact-val">${isSeries ? "Web / TV Series" : "Feature Film"}</span></div>
                 ${active.year ? `<div class="fact-row"><span class="fact-key">Release</span><span class="fact-val">${escapeHtml(active.year)}</span></div>` : ""}
-                ${active.runtime ? `<div class="fact-row"><span class="fact-key">Runtime</span><span class="fact-val">${escapeHtml(formatRuntime(active.runtime))}${isSeries ? " / ep" : ""}</span></div>` : ""}
+                ${
+                  isSeries
+                    ? `${avgEpMin > 0 ? `<div class="fact-row"><span class="fact-key">Avg Episode</span><span class="fact-val">${escapeHtml(formatRuntime(avgEpMin))} / ep</span></div>` : ""}
+                       ${formattedTotalBinge ? `<div class="fact-row"><span class="fact-key">Total Length</span><span class="fact-val">${escapeHtml(formattedTotalBinge)} (${escapeHtml(formatRuntime(totalSeriesMinutes))})</span></div>` : ""}`
+                    : `${active.runtime ? `<div class="fact-row"><span class="fact-key">Total Runtime</span><span class="fact-val">${escapeHtml(formatRuntime(active.runtime))}</span></div>` : ""}`
+                }
                 ${active.country ? `<div class="fact-row"><span class="fact-key">Country</span><span class="fact-val">${escapeHtml(active.country)}</span></div>` : ""}
                 ${active.externalRating ? `<div class="fact-row"><span class="fact-key">IMDb Rating</span><span class="fact-val">★ ${escapeHtml(active.externalRating)} / 10</span></div>` : ""}
                 ${active.imdbId ? `<div class="fact-row"><span class="fact-key">IMDb ID</span><span class="fact-val">${escapeHtml(active.imdbId)}</span></div>` : ""}
@@ -928,6 +945,33 @@
       .join("");
   }
 
+  /* ---------------- Live Auto-Suggest Dropdown ---------------- */
+  function renderSuggestDropdown(items, query, activeIdx = -1, isLoading = false) {
+    if (isLoading) {
+      return `<div class="section-meta" style="padding:12px 14px;">Searching titles starting with “${escapeHtml(query)}”...</div>`;
+    }
+    if (!items.length) {
+      return `<div class="section-meta" style="padding:12px 14px;">No quick matches for “${escapeHtml(query)}”. Press Enter for full worldwide search.</div>`;
+    }
+    return (
+      items
+        .map(
+          (it, idx) => `
+          <button type="button" class="suggest-item ${idx === activeIdx ? "active" : ""}" role="option" data-action="suggest-pick" data-key="${escapeHtml(it.externalKey)}">
+            ${it.poster ? `<img class="suggest-thumb" src="${escapeHtml(it.poster)}" alt="" />` : `<div class="suggest-thumb"></div>`}
+            <div class="suggest-info">
+              <div class="suggest-title">${escapeHtml(it.title)}</div>
+              <div class="suggest-meta">${[it.year, it.externalRating ? `★ ${it.externalRating}` : ""].filter(Boolean).join(" · ") || "World Title"}</div>
+            </div>
+            <span class="suggest-type ${it.type === "series" ? "series" : "movie"}">${it.type === "series" ? "Series" : "Movie"}</span>
+          </button>
+        `
+        )
+        .join("") +
+      `<button type="button" class="suggest-footer" data-action="suggest-search-all">See all results for “${escapeHtml(query)}” →</button>`
+    );
+  }
+
   CS.ui = {
     renderSkeletons,
     renderContinueWatching,
@@ -945,6 +989,7 @@
     renderActivityFeed,
     renderPeopleList,
     renderCmdkResults,
+    renderSuggestDropdown,
     renderColorSwatches,
     renderFavPickerList,
   };

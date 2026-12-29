@@ -166,13 +166,16 @@
           </button>
         </nav>
 
-        <!-- Global Header Search -->
-        <form id="header-search-form" class="header-search" role="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="header-search-input" type="search" placeholder="Search any movie or series..." autocomplete="off" />
-          <button type="button" id="cmdk-trigger-btn" class="kbd-hint" title="Quick search (Cmd/Ctrl + K)">⌘K</button>
-          <button type="button" id="header-search-clear" class="header-search-clear hidden" aria-label="Clear search">&times;</button>
-        </form>
+        <!-- Global Header Search with Live Auto-Suggest Dropdown -->
+        <div class="search-suggest-wrap">
+          <form id="header-search-form" class="header-search" role="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="header-search-input" type="search" placeholder="Search any movie or series..." autocomplete="off" aria-autocomplete="list" aria-controls="header-suggest-dropdown" />
+            <button type="button" id="cmdk-trigger-btn" class="kbd-hint" title="Quick search (Cmd/Ctrl + K)">⌘K</button>
+            <button type="button" id="header-search-clear" class="header-search-clear hidden" aria-label="Clear search">&times;</button>
+          </form>
+          <div id="header-suggest-dropdown" class="suggest-dropdown hidden" role="listbox" aria-label="Search suggestions"></div>
+        </div>
 
         <div class="header-actions">
           <button type="button" id="theme-toggle-btn" class="icon-btn" title="Switch theme" aria-label="Switch color theme">
@@ -203,11 +206,14 @@
       <!-- ================= HOME / DISCOVER VIEW ================= -->
       <section id="view-discover" class="page-view active" aria-label="Home and Discover">
         <!-- Mobile Search Bar (shown on smaller screens) -->
-        <form id="mobile-search-form" class="mobile-search-bar" role="search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-          <input id="mobile-search-input" type="search" placeholder="Search Hindi, Bengali, English movies &amp; series..." autocomplete="off" />
-          <button type="submit" class="btn btn-primary btn-sm">Go</button>
-        </form>
+        <div class="mobile-search-wrap">
+          <form id="mobile-search-form" class="mobile-search-bar" role="search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input id="mobile-search-input" type="search" placeholder="Search Hindi, Bengali, English movies &amp; series..." autocomplete="off" />
+            <button type="submit" class="btn btn-primary btn-sm">Go</button>
+          </form>
+          <div id="mobile-suggest-dropdown" class="suggest-dropdown hidden" role="listbox" aria-label="Mobile search suggestions"></div>
+        </div>
 
         <!-- Search Results Mode (shown only while searching) -->
         <div id="search-results-section" class="hidden">

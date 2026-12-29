@@ -264,12 +264,22 @@
         number: Number(ep.number),
         title: ep.name || `Episode ${ep.number}`,
         airdate: ep.airdate || "",
+        runtime: Number(ep.runtime) || 0,
         thumbnail: sanitizeUrl(ep.image?.medium || ep.image?.original || ""),
         overview: stripHtml(ep.summary || ""),
       }));
+    const epRuntimes = episodes.map((e) => e.runtime).filter((r) => r > 0);
+    const totalMinutes = epRuntimes.length === episodes.length && epRuntimes.length > 0
+      ? epRuntimes.reduce((a, b) => a + b, 0)
+      : (Number(data.averageRuntime || data.runtime) || 0) * episodes.length;
+    const avgRuntime = epRuntimes.length > 0
+      ? Math.round(epRuntimes.reduce((a, b) => a + b, 0) / epRuntimes.length)
+      : Number(data.averageRuntime || data.runtime) || 0;
     const nextEp = findNextUpcomingEpisode(episodes);
     const payload = {
       totalEpisodes: episodes.length,
+      totalMinutes,
+      avgRuntime,
       seasonsSummary: buildSeasonsSummary(episodes),
       showStatus: data.status || "",
       nextEpisodeDate: nextEp.date,
@@ -299,12 +309,22 @@
         number: Number(ep.number),
         title: ep.name || `Episode ${ep.number}`,
         airdate: ep.airdate || "",
+        runtime: Number(ep.runtime) || 0,
         thumbnail: sanitizeUrl(ep.image?.medium || ep.image?.original || ""),
         overview: stripHtml(ep.summary || ""),
       }));
+    const epRuntimes = episodes.map((e) => e.runtime).filter((r) => r > 0);
+    const totalMinutes = epRuntimes.length === episodes.length && epRuntimes.length > 0
+      ? epRuntimes.reduce((a, b) => a + b, 0)
+      : (Number(data.averageRuntime || data.runtime) || 0) * episodes.length;
+    const avgRuntime = epRuntimes.length > 0
+      ? Math.round(epRuntimes.reduce((a, b) => a + b, 0) / epRuntimes.length)
+      : Number(data.averageRuntime || data.runtime) || 0;
     const nextEp = findNextUpcomingEpisode(episodes);
     const payload = {
       totalEpisodes: episodes.length,
+      totalMinutes,
+      avgRuntime,
       seasonsSummary: buildSeasonsSummary(episodes),
       showStatus: data.status || "",
       nextEpisodeDate: nextEp.date,
@@ -478,17 +498,29 @@
     return { items: merged.slice(0, 36), errors };
   }
 
-  /* ---------------- Fast Live Suggestions for Cmd+K ---------------- */
+  /* ---------------- Fast Live Auto-Suggest Dropdown ---------------- */
   async function searchQuickSuggestions(query) {
     const clean = (query || "").trim();
     if (!clean) return [];
-    const [m, s] = await Promise.all([
+    const qLower = normalizeTitle(clean);
+
+    const [m, s, tv] = await Promise.all([
       searchCinemeta(clean, "movie").catch(() => []),
       searchCinemeta(clean, "series").catch(() => []),
+      searchTvMaze(clean).catch(() => []),
     ]);
-    const merged = deduplicateItems([...m.slice(0, 6), ...s.slice(0, 6)]);
-    merged.sort((a, b) => computeRelevanceScore(b, clean) - computeRelevanceScore(a, clean));
-    return merged.slice(0, 8);
+
+    const merged = deduplicateItems([...s.slice(0, 10), ...tv.slice(0, 10), ...m.slice(0, 10)]);
+
+    // Strongly prioritize titles starting with what the user typed (e.g., "m" -> Money Heist, Mirzapur...)
+    merged.sort((a, b) => {
+      const aStarts = normalizeTitle(a.title).startsWith(qLower) ? 1 : 0;
+      const bStarts = normalizeTitle(b.title).startsWith(qLower) ? 1 : 0;
+      if (aStarts !== bStarts) return bStarts - aStarts;
+      return computeRelevanceScore(b, clean) - computeRelevanceScore(a, clean);
+    });
+
+    return merged.slice(0, 10);
   }
 
   /* ---------------- Enrich Full Detail Page ---------------- */
@@ -522,13 +554,17 @@
             }
           }
           if (tv && tv.episodes?.length > bestEpisodes.length) {
-            // Keep Cinemeta thumbnails if any, otherwise use TVmaze's complete season list
             bestEpisodes = tv.episodes;
             bestSeasons = tv.seasonsSummary;
             enriched.showStatus = tv.showStatus || enriched.showStatus;
             enriched.nextEpisodeDate = tv.nextEpisodeDate || enriched.nextEpisodeDate;
             enriched.nextEpisodeLabel = tv.nextEpisodeLabel || enriched.nextEpisodeLabel;
+            if (tv.avgRuntime) enriched.runtime = tv.avgRuntime;
+            if (tv.totalMinutes) enriched.totalMinutes = tv.totalMinutes;
             if (!enriched.cast?.length && tv.cast?.length) enriched.cast = tv.cast;
+          } else if (tv?.totalMinutes && !enriched.totalMinutes) {
+            enriched.totalMinutes = tv.totalMinutes;
+            if (!enriched.runtime && tv.avgRuntime) enriched.runtime = tv.avgRuntime;
           }
         }
       }
@@ -549,6 +585,9 @@
         enriched.episodes = bestEpisodes;
         enriched.seasonsSummary = bestSeasons.length ? bestSeasons : buildSeasonsSummary(bestEpisodes);
         enriched.totalEpisodes = bestEpisodes.length;
+        if (!enriched.totalMinutes && enriched.runtime > 0) {
+          enriched.totalMinutes = enriched.runtime * bestEpisodes.length;
+        }
       }
 
       if (!enriched.summary || enriched.summary.length < 180) {

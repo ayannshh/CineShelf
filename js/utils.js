@@ -72,12 +72,28 @@
   }
 
   function formatRuntime(minutes) {
-    const m = Number(minutes);
+    const m = Math.round(Number(minutes) || 0);
     if (!m || m <= 0) return "";
     const hrs = Math.floor(m / 60);
     const rem = m % 60;
     if (!hrs) return `${rem}m`;
     return rem ? `${hrs}h ${rem}m` : `${hrs}h`;
+  }
+
+  function formatTotalDuration(totalMinutes) {
+    const m = Math.round(Number(totalMinutes) || 0);
+    if (!m || m <= 0) return "";
+    const days = Math.floor(m / 1440);
+    const remAfterDays = m % 1440;
+    const hrs = Math.floor(remAfterDays / 60);
+    const mins = remAfterDays % 60;
+
+    const parts = [];
+    if (days > 0) parts.push(`${days} ${days === 1 ? "day" : "days"}`);
+    if (hrs > 0) parts.push(`${hrs} ${hrs === 1 ? "hr" : "hrs"}`);
+    if (days === 0 && mins > 0) parts.push(`${mins} min`);
+    if (days > 0 && hrs === 0 && mins > 0) parts.push(`${mins} min`);
+    return parts.join(" ");
   }
 
   function getInitials(name) {
@@ -148,6 +164,7 @@
     hashPassword,
     formatDate,
     formatRuntime,
+    formatTotalDuration,
     getInitials,
     showToast,
     normalizeTitle,

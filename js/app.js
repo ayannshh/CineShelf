@@ -38,6 +38,9 @@
     revealedSpoilers: new Set(),
     cmdkItems: [],
     cmdkIndex: 0,
+    suggestItems: [],
+    suggestIndex: -1,
+    suggestReqId: 0,
     activeListItemId: null,
     activeDiaryItemId: null,
     selectedAvatarColor: CONFIG.AVATAR_COLORS[0],
@@ -387,6 +390,35 @@
     grid.innerHTML = state.searchResults.map((m) => ui.renderDiscoverCard(m, lookupTracked(m, trackedMap))).join("");
   }
 
+  /* ---------------- Live Header & Mobile Auto-Suggest ---------------- */
+  function hideSuggestDropdowns() {
+    $("#header-suggest-dropdown")?.classList.add("hidden");
+    $("#mobile-suggest-dropdown")?.classList.add("hidden");
+    state.suggestIndex = -1;
+  }
+
+  const runLiveSuggest = debounce(async (rawQuery, dropdownEl) => {
+    const q = (rawQuery || "").trim();
+    if (!q) {
+      dropdownEl.classList.add("hidden");
+      state.suggestItems = [];
+      state.suggestIndex = -1;
+      return;
+    }
+
+    const reqId = ++state.suggestReqId;
+    dropdownEl.classList.remove("hidden");
+    dropdownEl.innerHTML = ui.renderSuggestDropdown([], q, -1, true);
+
+    const items = await api.searchQuickSuggestions(q);
+    if (reqId !== state.suggestReqId) return; // Ignore stale response
+
+    state.suggestItems = items;
+    state.suggestIndex = -1;
+    cacheMediaList(items);
+    dropdownEl.innerHTML = ui.renderSuggestDropdown(items, q, -1, false);
+  }, 180);
+
   /* ---------------- Cmd+K Quick Search Palette ---------------- */
   function openCmdk() {
     openModal("cmdk-modal");
@@ -465,6 +497,8 @@
       if (enriched.awards && !trackedItem.awards) patch.awards = enriched.awards;
       if (enriched.country && !trackedItem.country) patch.country = enriched.country;
       if (enriched.trailerUrl && !trackedItem.trailerUrl) patch.trailerUrl = enriched.trailerUrl;
+      if (enriched.runtime > 0 && !trackedItem.runtime) patch.runtime = enriched.runtime;
+      if (enriched.totalMinutes > 0) patch.totalMinutes = enriched.totalMinutes;
       if (enriched.nextEpisodeDate !== undefined) patch.nextEpisodeDate = enriched.nextEpisodeDate;
       if (enriched.nextEpisodeLabel !== undefined) patch.nextEpisodeLabel = enriched.nextEpisodeLabel;
       if (Object.keys(patch).length) storage.updateItem(state.user.id, trackedItem.id, patch);
@@ -780,6 +814,9 @@
         $("#user-dropdown").classList.add("hidden");
         $("#user-menu-btn").setAttribute("aria-expanded", "false");
       }
+      if (!e.target.closest(".search-suggest-wrap") && !e.target.closest(".mobile-search-wrap")) {
+        hideSuggestDropdowns();
+      }
     });
     $("#logout-btn").addEventListener("click", () => {
       storage.clearSession();
@@ -787,11 +824,58 @@
       showAuthView();
     });
 
-    // Search Forms
-    $("#header-search-form").addEventListener("submit", (e) => { e.preventDefault(); runSearch($("#header-search-input").value); });
-    $("#header-search-input").addEventListener("input", (e) => $("#header-search-clear").classList.toggle("hidden", !e.target.value));
-    $("#header-search-clear").addEventListener("click", () => { runSearch(""); $("#header-search-input").focus(); });
-    $("#mobile-search-form").addEventListener("submit", (e) => { e.preventDefault(); runSearch($("#mobile-search-input").value); });
+    // Search Forms with Live Auto-Suggest Dropdown
+    const headerInput = $("#header-search-input");
+    const headerDrop = $("#header-suggest-dropdown");
+    const mobileInput = $("#mobile-search-input");
+    const mobileDrop = $("#mobile-suggest-dropdown");
+
+    $("#header-search-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      hideSuggestDropdowns();
+      runSearch(headerInput.value);
+    });
+    headerInput.addEventListener("input", (e) => {
+      $("#header-search-clear").classList.toggle("hidden", !e.target.value);
+      runLiveSuggest(e.target.value, headerDrop);
+    });
+    headerInput.addEventListener("focus", () => {
+      if (headerInput.value.trim() && state.suggestItems.length) {
+        headerDrop.classList.remove("hidden");
+      }
+    });
+    headerInput.addEventListener("keydown", (e) => {
+      if (headerDrop.classList.contains("hidden") || !state.suggestItems.length) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        state.suggestIndex = (state.suggestIndex + 1) % state.suggestItems.length;
+        headerDrop.innerHTML = ui.renderSuggestDropdown(state.suggestItems, headerInput.value.trim(), state.suggestIndex, false);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        state.suggestIndex = (state.suggestIndex - 1 + state.suggestItems.length) % state.suggestItems.length;
+        headerDrop.innerHTML = ui.renderSuggestDropdown(state.suggestItems, headerInput.value.trim(), state.suggestIndex, false);
+      } else if (e.key === "Enter" && state.suggestIndex >= 0) {
+        e.preventDefault();
+        const picked = state.suggestItems[state.suggestIndex];
+        if (picked) {
+          hideSuggestDropdowns();
+          openDetailPage(picked, storage.findByExternalId(state.user.id, picked.externalKey, picked.imdbId));
+        }
+      } else if (e.key === "Escape") {
+        hideSuggestDropdowns();
+      }
+    });
+    $("#header-search-clear").addEventListener("click", () => {
+      hideSuggestDropdowns();
+      runSearch("");
+      headerInput.focus();
+    });
+    $("#mobile-search-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      hideSuggestDropdowns();
+      runSearch(mobileInput.value);
+    });
+    mobileInput.addEventListener("input", (e) => runLiveSuggest(e.target.value, mobileDrop));
     $("#back-to-home-btn").addEventListener("click", () => runSearch(""));
     $$("[data-search-filter]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1009,6 +1093,20 @@
             $("#reader-modal-body").innerHTML = ui.renderReaderModal(article);
             openModal("reader-modal");
           }
+          break;
+        }
+        case "suggest-pick": {
+          const picked = state.mediaMap.get(key);
+          if (picked) {
+            hideSuggestDropdowns();
+            openDetailPage(picked, storage.findByExternalId(state.user.id, picked.externalKey, picked.imdbId));
+          }
+          break;
+        }
+        case "suggest-search-all": {
+          const q = ($("#header-search-input").value || $("#mobile-search-input").value || "").trim();
+          hideSuggestDropdowns();
+          runSearch(q);
           break;
         }
         case "cmdk-pick": {
