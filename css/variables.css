@@ -1,0 +1,136 @@
+/* ============================================================
+   CineShelf Design Tokens — Razor-Sharp Editorial Aesthetic
+   (High contrast, crisp hairlines, tight radii, zero mud)
+   ============================================================ */
+
+:root {
+  --font-display: "Outfit", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Tight, architectural corner radii */
+  --radius-xs: 3px;
+  --radius-sm: 5px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+  --radius-full: 4px; /* crisp rectangular tags/buttons instead of puffy pills */
+
+  /* Restrained, sharp functional accents */
+  --accent: #f4f5f8;
+  --accent-strong: #ffffff;
+  --accent-fg: #08090c;
+  --accent-soft: rgba(255, 255, 255, 0.08);
+  --accent-glow: transparent;
+
+  --brand: #ff4757;
+  --brand-soft: rgba(255, 71, 87, 0.14);
+
+  --star: #f5b942;
+  --star-soft: rgba(245, 185, 66, 0.14);
+
+  --fav: #ff4757;
+  --fav-soft: rgba(255, 71, 87, 0.14);
+
+  --success: #22c58b;
+  --success-soft: rgba(34, 197, 139, 0.13);
+
+  --warning: #f59e0b;
+  --warning-soft: rgba(245, 158, 11, 0.14);
+
+  --danger: #ef4444;
+  --danger-soft: rgba(239, 68, 68, 0.14);
+
+  --movie-badge: #3b82f6;
+  --series-badge: #22c58b;
+
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --t-fast: 130ms var(--ease);
+  --t-med: 200ms var(--ease);
+  --t-slow: 320ms var(--ease);
+
+  --header-h: 62px;
+  --max-w: 1280px;
+}
+
+/* Sharp Dark Theme (Default — deep carbon obsidian, crisp 1px hairlines) */
+[data-theme="dark"] {
+  --bg: #08090c;
+  --bg-elevated: #0e1015;
+  --surface: #0f1117;
+  --surface-solid: #11131a;
+  --surface-hover: #181b24;
+  --input-bg: #0a0c10;
+
+  --border: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(255, 255, 255, 0.20);
+
+  --text: #f3f4f7;
+  --text-secondary: #a1a8b8;
+  --text-muted: #697184;
+
+  --accent: #f4f5f8;
+  --accent-strong: #ffffff;
+  --accent-fg: #08090c;
+  --accent-soft: rgba(255, 255, 255, 0.09);
+
+  --shadow-sm: 0 1px 0 rgba(255, 255, 255, 0.03), 0 6px 18px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 12px 30px rgba(0, 0, 0, 0.48);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.72);
+
+  --skeleton-a: rgba(255, 255, 255, 0.04);
+  --skeleton-b: rgba(255, 255, 255, 0.08);
+}
+
+/* Crisp Editorial Light Theme (Gallery Paper) */
+[data-theme="light"] {
+  --bg: #f6f6f4;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-solid: #ffffff;
+  --surface-hover: #efefef;
+  --input-bg: #fafafa;
+
+  --border: rgba(12, 14, 18, 0.11);
+  --border-strong: rgba(12, 14, 18, 0.24);
+
+  --text: #0c0e12;
+  --text-secondary: #4a5160;
+  --text-muted: #7a8191;
+
+  --accent: #0c0e12;
+  --accent-strong: #000000;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(12, 14, 18, 0.07);
+
+  --shadow-sm: 0 1px 3px rgba(12, 14, 18, 0.05);
+  --shadow-md: 0 10px 26px rgba(12, 14, 18, 0.08);
+  --shadow-lg: 0 20px 52px rgba(12, 14, 18, 0.14);
+
+  --skeleton-a: rgba(12, 14, 18, 0.05);
+  --skeleton-b: rgba(12, 14, 18, 0.09);
+}
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes modalIn {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@keyframes toastIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
