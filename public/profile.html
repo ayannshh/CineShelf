@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Profile — CineShelf</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/home.css" />
+  <link rel="stylesheet" href="/css/detail.css" />
+  <link rel="stylesheet" href="/css/features.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="app-view">
+    <div id="site-header"></div>
+    <main class="main-container">
+      <div id="profile-header" class="profile-hero-banner glass-panel"></div>
+      <div id="profile-stats" class="stats-grid"></div>
+      <div id="profile-analytics" class="analytics-grid"></div>
+
+      <div class="shelf-section">
+        <div class="shelf-header">
+          <div><h3 class="section-title">Favorite Movies</h3><p class="shelf-sub">Up to 5 movies pinned as posters on your profile</p></div>
+          <div class="btn-row" style="align-items:center;"><button type="button" class="btn btn-secondary btn-sm" data-action="open-share">Share Top 5 Card</button><span id="fav-movies-counter" class="quota-badge">0 / 5</span></div>
+        </div>
+        <div id="fav-movies-shelf" class="poster-shelf"></div>
+      </div>
+
+      <div class="shelf-section">
+        <div class="shelf-header">
+          <div><h3 class="section-title">Favorite Series</h3><p class="shelf-sub">Up to 5 web series pinned as posters on your profile</p></div>
+          <span id="fav-series-counter" class="quota-badge">0 / 5</span>
+        </div>
+        <div id="fav-series-shelf" class="poster-shelf"></div>
+      </div>
+
+      <div class="shelf-section">
+        <div class="community-grid">
+          <div class="detail-panel glass-panel"><h3 class="detail-panel-title">Activity Feed</h3><div id="activity-list" class="activity-list"></div></div>
+          <div class="detail-panel glass-panel"><h3 class="detail-panel-title">Accounts on CineShelf</h3><div id="people-list" class="people-list"></div></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Edit Profile Modal -->
+  <div id="profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <button type="button" class="modal-close" data-close-modal="profile-modal">&times;</button>
+      <h3 class="modal-title">Edit Profile</h3>
+      <form id="profile-form" class="modal-form">
+        <div class="field-group"><label>Display Name</label><input id="ep-name" type="text" maxlength="32" required /></div>
+        <div class="field-group"><label>Short Bio</label><textarea id="ep-bio" rows="2" maxlength="160"></textarea></div>
+        <div class="field-group"><label>Featured Quote</label><input id="ep-quote" type="text" maxlength="120" /></div>
+        <div class="field-group"><label>Yearly Watch Goal</label><input id="ep-goal" type="number" min="1" max="500" /></div>
+        <div class="field-group"><label>Cover Backdrop</label><select id="ep-banner"></select></div>
+        <div class="field-group"><label>Avatar Color</label><div id="ep-colors" class="color-swatch-row"></div></div>
+        <div class="modal-actions"><button type="button" class="btn btn-ghost" data-close-modal="profile-modal">Cancel</button><button type="submit" class="btn btn-primary">Save</button></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Favorite Picker Modal -->
+  <div id="fav-picker-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="fav-picker-modal">&times;</button>
+      <h3 id="fp-title" class="modal-title">Choose Favorite</h3>
+      <div id="fp-list" class="picker-grid" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <!-- Share Card Modal -->
+  <div id="share-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-md">
+      <button type="button" class="modal-close" data-close-modal="share-modal">&times;</button>
+      <h3 class="modal-title">Share Your Top 5 Card</h3>
+      <div class="share-canvas-wrap" style="margin-top:12px;"><canvas id="share-canvas" width="1080" height="1350"></canvas></div>
+      <div class="modal-actions" style="margin-top:14px;"><button type="button" class="btn btn-ghost" data-close-modal="share-modal">Close</button><button type="button" id="download-png-btn" class="btn btn-primary">Download PNG</button></div>
+    </div>
+  </div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/apiClient.js"></script>
+  <script src="/js/charts.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/page-profile.js"></script>
+</body>
+</html>

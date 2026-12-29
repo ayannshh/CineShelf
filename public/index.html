@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CineShelf — Home</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/home.css" />
+  <link rel="stylesheet" href="/css/features.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="app-view">
+    <div id="site-header"></div>
+    <main class="main-container">
+      <div class="mobile-search-wrap">
+        <form id="mobile-search-form" class="mobile-search-bar" action="/search" method="GET">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input name="q" type="search" placeholder="Search movies &amp; series..." autocomplete="off" />
+          <button type="submit" class="btn btn-primary btn-sm">Go</button>
+        </form>
+      </div>
+
+      <div id="hero-spotlight" class="hero-spotlight"><div class="skeleton-box" style="width:100%;height:100%;"></div></div>
+
+      <div class="home-quick-bar">
+        <span class="quick-bar-label">Quick Search</span>
+        <div class="quick-chips">
+          <a href="/search?q=Money+Heist" class="chip" style="text-decoration:none;">Money Heist</a>
+          <a href="/search?q=Suits" class="chip" style="text-decoration:none;">Suits</a>
+          <a href="/search?q=3+Idiots" class="chip" style="text-decoration:none;">3 Idiots</a>
+          <a href="/search?q=Pather+Panchali" class="chip" style="text-decoration:none;">Pather Panchali</a>
+          <a href="/search?q=Inception" class="chip" style="text-decoration:none;">Inception</a>
+          <a href="/search?q=Byomkesh" class="chip" style="text-decoration:none;">Byomkesh</a>
+          <a href="/search?q=Mirzapur" class="chip" style="text-decoration:none;">Mirzapur</a>
+          <a href="/search?q=Parasite" class="chip" style="text-decoration:none;">Parasite</a>
+        </div>
+      </div>
+
+      <div id="continue-watching-section" class="home-rail-section hidden" style="margin-top:26px;">
+        <div class="rail-header">
+          <div><h3 class="section-title">Continue Watching</h3><p class="rail-sub">Pick up where you left off — season-wise progress</p></div>
+          <div class="rail-arrows"><button type="button" class="rail-arrow" data-rail-scroll="rail-continue" data-dir="-1">‹</button><button type="button" class="rail-arrow" data-rail-scroll="rail-continue" data-dir="1">›</button></div>
+        </div>
+        <div id="rail-continue" class="continue-rail"></div>
+      </div>
+
+      <div class="home-rail-section">
+        <div class="rail-header">
+          <div><h3 id="new-releases-title" class="section-title">New Releases</h3><p class="rail-sub">Fresh movies &amp; series released recently — updates automatically</p></div>
+          <div class="rail-arrows"><button type="button" class="rail-arrow" data-rail-scroll="rail-new-releases" data-dir="-1">‹</button><button type="button" class="rail-arrow" data-rail-scroll="rail-new-releases" data-dir="1">›</button></div>
+        </div>
+        <div id="rail-new-releases" class="poster-rail"></div>
+      </div>
+
+      <div class="home-rail-section">
+        <div class="rail-header">
+          <div><h3 class="section-title">Trending Movies Worldwide</h3><p class="rail-sub">Global hits &amp; top-watched films right now</p></div>
+          <div class="rail-arrows"><button type="button" class="rail-arrow" data-rail-scroll="rail-trending-movies" data-dir="-1">‹</button><button type="button" class="rail-arrow" data-rail-scroll="rail-trending-movies" data-dir="1">›</button></div>
+        </div>
+        <div id="rail-trending-movies" class="poster-rail"></div>
+      </div>
+
+      <div class="home-rail-section">
+        <div class="rail-header">
+          <div><h3 class="section-title">Trending Series Worldwide</h3><p class="rail-sub">Binge-worthy shows with complete season guides</p></div>
+          <div class="rail-arrows"><button type="button" class="rail-arrow" data-rail-scroll="rail-trending-series" data-dir="-1">‹</button><button type="button" class="rail-arrow" data-rail-scroll="rail-trending-series" data-dir="1">›</button></div>
+        </div>
+        <div id="rail-trending-series" class="poster-rail"></div>
+      </div>
+
+      <div class="home-rail-section">
+        <div class="rail-header">
+          <div><h3 class="section-title">Explore by Language &amp; Region</h3><p class="rail-sub">Hindi, Bengali, Korean, Anime, Tamil / Malayalam &amp; Hollywood</p></div>
+          <div class="rail-arrows"><button type="button" class="rail-arrow" data-rail-scroll="rail-regional" data-dir="-1">‹</button><button type="button" class="rail-arrow" data-rail-scroll="rail-regional" data-dir="1">›</button></div>
+        </div>
+        <div id="language-tabs" class="filter-pills explorer-pills"></div>
+        <div id="rail-regional" class="poster-rail"></div>
+      </div>
+
+      <div class="home-rail-section">
+        <div class="rail-header">
+          <div><h3 class="section-title">Browse by Mood &amp; Genre</h3><p class="rail-sub">Live trending picks for each genre — updates automatically</p></div>
+          <div class="rail-arrows"><button type="button" class="rail-arrow" data-rail-scroll="rail-genre" data-dir="-1">‹</button><button type="button" class="rail-arrow" data-rail-scroll="rail-genre" data-dir="1">›</button></div>
+        </div>
+        <div id="mood-pills" class="filter-pills explorer-pills"></div>
+        <div id="rail-genre" class="poster-rail"></div>
+      </div>
+
+      <div class="home-rail-section">
+        <div class="rail-header">
+          <div><h3 class="section-title">Cinema Journal · Things to Read</h3><p class="rail-sub">Curated essays on directors, movements &amp; timeless classics</p></div>
+          <span class="section-meta">Powered by Wikipedia</span>
+        </div>
+        <div id="cinema-reads-grid" class="reads-grid"></div>
+      </div>
+
+      <div class="home-rail-section">
+        <div class="rail-header">
+          <div><h3 class="section-title">Critically Acclaimed Picks</h3><p class="rail-sub">Top IMDb-rated movies &amp; series from the live catalog</p></div>
+          <div class="rail-arrows"><button type="button" class="rail-arrow" data-rail-scroll="rail-top-rated" data-dir="-1">‹</button><button type="button" class="rail-arrow" data-rail-scroll="rail-top-rated" data-dir="1">›</button></div>
+        </div>
+        <div id="rail-top-rated" class="poster-rail"></div>
+      </div>
+    </main>
+  </div>
+
+  <div id="reader-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <button type="button" class="modal-close" data-close-modal="reader-modal">&times;</button>
+      <div id="reader-modal-body"></div>
+    </div>
+  </div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/apiClient.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/page-home.js"></script>
+</body>
+</html>

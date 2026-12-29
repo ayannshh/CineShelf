@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In — CineShelf</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/auth.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <section class="auth-view" aria-label="Sign in or create account">
+    <div class="auth-shell">
+      <div class="auth-showcase">
+        <div class="brand-lockup">
+          <div class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M7 4v5M17 4v5"/><polygon points="10,12 15.5,14.75 10,17.5" fill="currentColor" stroke="none"/></svg></div>
+          <span class="brand-name">CineShelf</span>
+        </div>
+        <h1 class="auth-hero-title">World cinema,<br /><span class="gradient-text">tracked sharply.</span></h1>
+        <p class="auth-hero-copy">Discover trending Hindi, Bengali, English &amp; global movies and series, track season-by-season progress, write reviews, and curate your Top 5 favorite posters.</p>
+        <div class="auth-feature-list">
+          <div class="auth-feature-item"><span class="auth-feature-dot"></span><span>Real Node.js + Express + MongoDB-ready backend</span></div>
+          <div class="auth-feature-item"><span class="auth-feature-dot"></span><span>Separate accounts with secure bcrypt + JWT sessions</span></div>
+          <div class="auth-feature-item"><span class="auth-feature-dot"></span><span>Season-by-season tracking, Watch Diary &amp; Top 5 shelves</span></div>
+        </div>
+        <div class="auth-mini-shelf" aria-hidden="true">
+          <div class="mini-poster mp-1"><span>SERIES</span><strong>S1 · 12/12</strong></div>
+          <div class="mini-poster mp-2"><span>MOVIE</span><strong>★ 4.5/5</strong></div>
+          <div class="mini-poster mp-3"><span>TOP 5</span><strong>Fav Pick</strong></div>
+        </div>
+      </div>
+
+      <div class="auth-panel">
+        <div class="auth-card glass-panel">
+          <div class="auth-tabs" role="tablist">
+            <button type="button" class="auth-tab active" data-auth-tab="login">Sign In</button>
+            <button type="button" class="auth-tab" data-auth-tab="register">Create Account</button>
+          </div>
+          <div id="auth-error" class="form-alert hidden" role="alert"></div>
+
+          <form id="login-form" class="auth-form" novalidate>
+            <div class="field-group"><label for="login-username">Username</label><input id="login-username" type="text" placeholder="Enter your username" autocomplete="username" required /></div>
+            <div class="field-group"><label for="login-password">Password</label><div class="password-wrap"><input id="login-password" type="password" placeholder="Enter your password" autocomplete="current-password" required /><button type="button" class="icon-inline-btn" data-toggle-password="login-password" aria-label="Toggle password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+            <button type="submit" class="btn btn-primary btn-block">Sign In</button>
+          </form>
+
+          <form id="register-form" class="auth-form hidden" novalidate>
+            <div class="field-group"><label for="reg-name">Display Name</label><input id="reg-name" type="text" placeholder="e.g. Aayansh" maxlength="32" required /></div>
+            <div class="field-group"><label for="reg-username">Username</label><input id="reg-username" type="text" placeholder="Letters, numbers, underscores" maxlength="24" autocomplete="username" required /></div>
+            <div class="field-group"><label for="reg-password">Password</label><div class="password-wrap"><input id="reg-password" type="password" placeholder="At least 4 characters" autocomplete="new-password" required /><button type="button" class="icon-inline-btn" data-toggle-password="reg-password" aria-label="Toggle password"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></div></div>
+            <div class="field-group"><label for="reg-confirm">Confirm Password</label><input id="reg-confirm" type="password" placeholder="Re-enter password" autocomplete="new-password" required /></div>
+            <button type="submit" class="btn btn-primary btn-block">Create Account</button>
+          </form>
+
+          <div id="quick-accounts-wrap" class="quick-accounts hidden">
+            <div class="quick-accounts-label">Accounts on CineShelf</div>
+            <div id="quick-accounts-list" class="quick-accounts-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/apiClient.js"></script>
+  <script src="/js/page-login.js"></script>
+</body>
+</html>

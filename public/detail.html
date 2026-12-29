@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Title Details — CineShelf</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/variables.css" />
+  <link rel="stylesheet" href="/css/base.css" />
+  <link rel="stylesheet" href="/css/components.css" />
+  <link rel="stylesheet" href="/css/home.css" />
+  <link rel="stylesheet" href="/css/detail.css" />
+  <link rel="stylesheet" href="/css/features.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+  <div class="app-view">
+    <div id="site-header"></div>
+    <main class="main-container">
+      <div id="detail-content">
+        <div class="skeleton-box" style="height:360px;border-radius:8px;"></div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Add to Custom Lists Modal -->
+  <div id="add-to-list-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <button type="button" class="modal-close" data-close-modal="add-to-list-modal">&times;</button>
+      <h3 class="modal-title">Add to Lists</h3>
+      <p id="add-list-subtitle" class="modal-subtitle"></p>
+      <div id="add-to-list-items" class="checklist-stack"></div>
+      <div class="modal-actions" style="margin-top:14px;">
+        <a href="/library?tab=lists" class="btn btn-ghost btn-sm" style="text-decoration:none;">Manage Lists</a>
+        <button type="button" class="btn btn-primary btn-sm" data-close-modal="add-to-list-modal">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Watch Diary Modal -->
+  <div id="diary-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <button type="button" class="modal-close" data-close-modal="diary-modal">&times;</button>
+      <h3 class="modal-title">Log in Watch Diary</h3>
+      <p id="diary-modal-subtitle" class="modal-subtitle"></p>
+      <form id="diary-form" class="modal-form">
+        <div class="field-group"><label for="diary-date-input">Date Watched</label><input id="diary-date-input" type="date" required /></div>
+        <div id="diary-season-group" class="field-group hidden"><label for="diary-season-select">Season (for series)</label><select id="diary-season-select"></select></div>
+        <div class="field-group"><label class="checkbox-row"><input id="diary-rewatch-input" type="checkbox" /><span>This was a rewatch</span></label></div>
+        <div class="field-group"><label for="diary-note-input">Note (optional)</label><textarea id="diary-note-input" rows="2" maxlength="260" placeholder="Thoughts, favorite scene..."></textarea></div>
+        <div class="modal-actions"><button type="button" class="btn btn-ghost" data-close-modal="diary-modal">Cancel</button><button type="submit" class="btn btn-primary">Save Log</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/utils.js"></script>
+  <script src="/js/apiClient.js"></script>
+  <script src="/js/layout.js"></script>
+  <script src="/js/page-detail.js"></script>
+</body>
+</html>
