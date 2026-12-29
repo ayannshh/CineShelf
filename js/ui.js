@@ -75,11 +75,17 @@
   function renderContinueWatching(items) {
     return items
       .map((it) => {
-        const total = Number(it.totalEpisodes) || 0;
-        const watched = Number(it.watchedEpisodes) || 0;
-        const remaining = total > 0 ? Math.max(0, total - watched) : null;
-        const pct = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
+        const isSeries = it.type === "series";
+        const sb = isSeries ? CS.storage.getSeasonBreakdown(it) : null;
+        const activeS = sb?.activeSeason;
+        const pct = activeS ? activeS.pct : sb && sb.totalEpisodes > 0 ? Math.min(100, Math.round((sb.watchedEpisodes / sb.totalEpisodes) * 100)) : 0;
         const hasUpcoming = it.nextEpisodeDate && it.nextEpisodeDate >= new Date().toISOString().slice(0, 10);
+
+        const metaLine = isSeries
+          ? activeS
+            ? `S${activeS.season} · ${activeS.watched}/${activeS.total} eps · ${sb.completedSeasons}/${sb.totalSeasons} Seasons`
+            : `${sb.watchedEpisodes}${sb.totalEpisodes ? ` / ${sb.totalEpisodes}` : ""} eps`
+          : STATUS_LABELS[it.status] || it.status;
 
         return `
           <div class="continue-card">
@@ -88,15 +94,13 @@
             </div>
             <div class="continue-body">
               <div class="continue-title" data-action="open-library-detail" data-id="${escapeHtml(it.id)}">${escapeHtml(it.title)}</div>
-              <div class="continue-meta">
-                ${it.type === "series" ? `${watched}${total ? ` / ${total}` : ""} eps${remaining !== null ? ` · ${remaining} left` : ""}` : STATUS_LABELS[it.status] || it.status}
-              </div>
+              <div class="continue-meta">${escapeHtml(metaLine)}</div>
               ${hasUpcoming ? `<span class="upcoming-badge">Next ${escapeHtml(it.nextEpisodeLabel)}: ${escapeHtml(it.nextEpisodeDate)}</span>` : ""}
-              ${it.type === "series" && total > 0 ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>` : ""}
+              ${isSeries && (activeS || sb.totalEpisodes > 0) ? `<div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>` : ""}
               <div style="margin-top:auto;display:flex;gap:6px;">
                 ${
-                  it.type === "series"
-                    ? `<button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-action="ep-step" data-id="${escapeHtml(it.id)}" data-delta="1" ${total > 0 && watched >= total ? "disabled" : ""}>+1 Ep</button>`
+                  isSeries
+                    ? `<button type="button" class="btn btn-primary btn-sm" style="flex:1;" data-action="ep-step" data-id="${escapeHtml(it.id)}" data-delta="1" ${sb.totalEpisodes > 0 && sb.watchedEpisodes >= sb.totalEpisodes ? "disabled" : ""}>+1 Ep</button>`
                     : `<button type="button" class="btn btn-secondary btn-sm" style="flex:1;" data-action="toggle-movie-watched" data-id="${escapeHtml(it.id)}">Mark Watched</button>`
                 }
                 <button type="button" class="btn btn-ghost btn-sm" data-action="open-library-detail" data-id="${escapeHtml(it.id)}">Open</button>
@@ -266,6 +270,9 @@
     const remaining = total > 0 ? Math.max(0, total - watched) : null;
     const pct = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
     const hasUpcoming = active.nextEpisodeDate && active.nextEpisodeDate >= new Date().toISOString().slice(0, 10);
+    const seasonBreakdown = isSeries && trackedItem
+      ? CS.storage.getSeasonBreakdown({ ...trackedItem, seasonsSummary: media.seasonsSummary?.length ? media.seasonsSummary : trackedItem.seasonsSummary })
+      : null;
 
     const metaParts = [];
     if (active.year) metaParts.push(`<span>${escapeHtml(active.year)}</span>`);
@@ -280,7 +287,7 @@
     if (isSeries) {
       const eps = media.episodes || [];
       if (isLoadingMeta && !eps.length) {
-        episodeSectionHtml = `<div class="detail-panel glass-panel"><h3 class="detail-panel-title">Episode Guide</h3><p class="section-meta">Fetching season &amp; episode details...</p></div>`;
+        episodeSectionHtml = `<div class="detail-panel glass-panel"><h3 class="detail-panel-title">Seasons &amp; Episodes</h3><p class="section-meta">Fetching all seasons &amp; episodes...</p></div>`;
       } else if (eps.length) {
         const seasonsMap = new Map();
         eps.forEach((ep) => {
@@ -290,28 +297,77 @@
         const seasons = Array.from(seasonsMap.keys()).sort((a, b) => a - b);
         const curSeason = seasons.includes(selectedSeason) ? selectedSeason : seasons[0];
         const seasonEps = seasonsMap.get(curSeason) || [];
+        const watchedKeySet = isTracked ? new Set(CS.storage.ensureWatchedKeys(trackedItem)) : new Set();
+
+        const seasonsOverviewHtml = seasons
+          .map((s) => {
+            const sEps = seasonsMap.get(s) || [];
+            const sTotal = sEps.length;
+            const sWatched = isTracked
+              ? sEps.filter((ep) => watchedKeySet.has(CS.storage.makeEpKey(ep.season, ep.number))).length
+              : 0;
+            const sRem = Math.max(0, sTotal - sWatched);
+            const sPct = sTotal > 0 ? Math.min(100, Math.round((sWatched / sTotal) * 100)) : 0;
+            const sDone = sTotal > 0 && sWatched >= sTotal;
+
+            return `
+              <div class="season-row-card ${s === curSeason ? "active-season" : ""} ${sDone ? "completed" : ""}">
+                <div class="season-row-head" data-action="select-season" data-season="${s}">
+                  <div class="season-row-name">Season ${s}</div>
+                  <div class="season-row-meta">${sTotal} episodes</div>
+                </div>
+                <div class="season-row-progress" data-action="select-season" data-season="${s}">
+                  <div class="season-row-counts">
+                    <span>${isTracked ? `${sWatched} / ${sTotal} watched` : `${sTotal} eps`}</span>
+                    <span>${isTracked ? (sDone ? "Completed" : `${sRem} left`) : "Click to view"}</span>
+                  </div>
+                  ${isTracked ? `<div class="progress-track"><div class="progress-fill" style="width:${sPct}%"></div></div>` : ""}
+                </div>
+                ${
+                  isTracked
+                    ? `<div class="season-row-actions">
+                        <button type="button" class="ep-btn" data-action="season-step" data-id="${escapeHtml(trackedItem.id)}" data-season="${s}" data-delta="-1" ${sWatched <= 0 ? "disabled" : ""} title="Decrease Season ${s}">−</button>
+                        <button type="button" class="ep-btn" data-action="season-step" data-id="${escapeHtml(trackedItem.id)}" data-season="${s}" data-delta="1" ${sDone ? "disabled" : ""} title="Increase Season ${s}">+</button>
+                        <button type="button" class="btn ${sDone ? "btn-ghost" : "btn-secondary"} btn-sm" data-action="${sDone ? "reset-season" : "mark-season"}" data-id="${escapeHtml(trackedItem.id)}" data-season="${s}">${sDone ? "Reset" : "Mark S" + s}</button>
+                      </div>`
+                    : `<div class="season-row-actions">
+                        <button type="button" class="btn btn-ghost btn-sm" data-action="select-season" data-season="${s}">View</button>
+                      </div>`
+                }
+              </div>
+            `;
+          })
+          .join("");
+
         episodeSectionHtml = `
           <div class="detail-panel glass-panel">
             <div class="detail-panel-title">
-              <span>Episodes (${eps.length} total)</span>
-              ${hasUpcoming ? `<span class="upcoming-badge">Next ${escapeHtml(active.nextEpisodeLabel)}: ${escapeHtml(active.nextEpisodeDate)}</span>` : `<span class="section-meta">${isTracked ? "Click episode to update progress" : "Add to library to track"}</span>`}
+              <span>Seasons (${seasons.length} · ${eps.length} eps total)</span>
+              ${hasUpcoming ? `<span class="upcoming-badge">Next ${escapeHtml(active.nextEpisodeLabel)}: ${escapeHtml(active.nextEpisodeDate)}</span>` : `<span class="section-meta">${isTracked ? `${seasonBreakdown?.completedSeasons || 0} / ${seasons.length} seasons done` : "Add to library to track"}</span>`}
             </div>
-            <div class="season-selector-row">
-              ${seasons.map((s) => `<button type="button" class="pill ${s === curSeason ? "active" : ""}" data-action="select-season" data-season="${s}">Season ${s}</button>`).join("")}
+
+            <div class="season-tracker-list">
+              ${seasonsOverviewHtml}
+            </div>
+
+            <div class="detail-panel-title" style="margin-top:6px;">
+              <span>Season ${curSeason} Episodes (${seasonEps.length})</span>
+              <span class="section-meta">${isTracked ? "Click any episode to check / uncheck" : "Add to library to check off"}</span>
             </div>
             <div class="episode-grid-list">
               ${seasonEps
                 .map((ep) => {
-                  const isWatched = isTracked && ep.numberOverall <= watched;
+                  const key = CS.storage.makeEpKey(ep.season, ep.number);
+                  const isWatched = isTracked && watchedKeySet.has(key);
                   return `
-                    <button type="button" class="ep-rich-item ${isWatched ? "watched" : ""}" ${isTracked ? `data-action="jump-episode" data-id="${escapeHtml(trackedItem.id)}" data-ep="${ep.numberOverall}"` : "disabled"}>
+                    <button type="button" class="ep-rich-item ${isWatched ? "watched" : ""}" ${isTracked ? `data-action="toggle-episode" data-id="${escapeHtml(trackedItem.id)}" data-season="${ep.season}" data-ep="${ep.number}"` : "disabled"}>
                       ${ep.thumbnail ? `<img class="ep-rich-thumb" src="${escapeHtml(ep.thumbnail)}" alt="" loading="lazy" />` : `<div class="ep-rich-thumb-fallback">E${ep.number}</div>`}
                       <div>
                         <div class="ep-rich-title">S${ep.season} E${ep.number} · ${escapeHtml(ep.title)}</div>
-                        <div class="ep-rich-sub">${escapeHtml(ep.airdate || `Overall #${ep.numberOverall}`)}</div>
+                        <div class="ep-rich-sub">${escapeHtml(ep.airdate || `Season ${ep.season}`)}</div>
                         ${ep.overview ? `<div class="ep-rich-overview">${escapeHtml(ep.overview)}</div>` : ""}
                       </div>
-                      <span class="episode-check">${isWatched ? "✓ Watched" : `#${ep.numberOverall}`}</span>
+                      <span class="episode-check">${isWatched ? "✓ Watched" : "Mark"}</span>
                     </button>
                   `;
                 })
@@ -489,20 +545,30 @@
                       </div>
                       ${
                         isSeries
-                          ? `<div class="field-group">
-                              <div class="detail-row">
-                                <span class="detail-label">Episodes</span>
-                                <span class="section-meta">${remaining !== null ? (remaining === 0 ? "All watched!" : `${remaining} remaining`) : `${watched} watched`}</span>
-                              </div>
-                              <div class="ep-detail-bar">
-                                <button type="button" class="ep-btn" data-action="ep-step" data-id="${escapeHtml(trackedItem.id)}" data-delta="-1" ${watched <= 0 ? "disabled" : ""}>−</button>
-                                <input type="number" min="0" ${total > 0 ? `max="${total}"` : ""} class="ep-number-input" value="${watched}" data-action="set-watched-input" data-id="${escapeHtml(trackedItem.id)}" />
-                                <span class="section-meta">/</span>
-                                <input type="number" min="0" class="ep-number-input" value="${total}" placeholder="Total" data-action="set-total-input" data-id="${escapeHtml(trackedItem.id)}" />
-                                <button type="button" class="ep-btn" data-action="ep-step" data-id="${escapeHtml(trackedItem.id)}" data-delta="1" ${total > 0 && watched >= total ? "disabled" : ""}>+</button>
-                              </div>
-                              ${total > 0 ? `<div class="progress-track" style="margin-top:8px;"><div class="progress-fill" style="width:${pct}%"></div></div><button type="button" class="btn btn-secondary btn-sm btn-block" style="margin-top:8px;" data-action="mark-all-eps" data-id="${escapeHtml(trackedItem.id)}">Mark All ${total} Watched</button>` : ""}
-                            </div>`
+                          ? seasonBreakdown?.totalSeasons
+                            ? `<div class="field-group">
+                                <div class="detail-row">
+                                  <span class="detail-label">Overall Progress</span>
+                                  <span class="section-meta">${seasonBreakdown.completedSeasons} / ${seasonBreakdown.totalSeasons} seasons done</span>
+                                </div>
+                                <div style="font-size:0.86rem;font-weight:700;">${seasonBreakdown.watchedEpisodes} / ${seasonBreakdown.totalEpisodes} total eps <span class="section-meta">(${Math.max(0, seasonBreakdown.totalEpisodes - seasonBreakdown.watchedEpisodes)} left)</span></div>
+                                <div class="progress-track" style="margin-top:6px;"><div class="progress-fill" style="width:${seasonBreakdown.totalEpisodes > 0 ? Math.min(100, Math.round((seasonBreakdown.watchedEpisodes / seasonBreakdown.totalEpisodes) * 100)) : 0}%"></div></div>
+                                <p class="section-meta" style="margin-top:6px;">Use the <strong>Seasons</strong> list on the left to log season by season or toggle individual episodes.</p>
+                              </div>`
+                            : `<div class="field-group">
+                                <div class="detail-row">
+                                  <span class="detail-label">Episodes</span>
+                                  <span class="section-meta">${remaining !== null ? (remaining === 0 ? "All watched!" : `${remaining} remaining`) : `${watched} watched`}</span>
+                                </div>
+                                <div class="ep-detail-bar">
+                                  <button type="button" class="ep-btn" data-action="ep-step" data-id="${escapeHtml(trackedItem.id)}" data-delta="-1" ${watched <= 0 ? "disabled" : ""}>−</button>
+                                  <input type="number" min="0" ${total > 0 ? `max="${total}"` : ""} class="ep-number-input" value="${watched}" data-action="set-watched-input" data-id="${escapeHtml(trackedItem.id)}" />
+                                  <span class="section-meta">/</span>
+                                  <input type="number" min="0" class="ep-number-input" value="${total}" placeholder="Total" data-action="set-total-input" data-id="${escapeHtml(trackedItem.id)}" />
+                                  <button type="button" class="ep-btn" data-action="ep-step" data-id="${escapeHtml(trackedItem.id)}" data-delta="1" ${total > 0 && watched >= total ? "disabled" : ""}>+</button>
+                                </div>
+                                ${total > 0 ? `<div class="progress-track" style="margin-top:8px;"><div class="progress-fill" style="width:${pct}%"></div></div>` : ""}
+                              </div>`
                           : `<button type="button" class="btn ${trackedItem.status === "completed" ? "btn-secondary" : "btn-primary"} btn-block" data-action="toggle-movie-watched" data-id="${escapeHtml(trackedItem.id)}">${trackedItem.status === "completed" ? "✓ Marked as Watched" : "Mark Movie as Watched"}</button>`
                       }
                       <div class="field-group">
@@ -537,15 +603,18 @@
   /* ---------------- Library Card ---------------- */
   function renderLibraryCard(item) {
     const isSeries = item.type === "series";
-    const total = Number(item.totalEpisodes) || 0;
-    const watched = Number(item.watchedEpisodes) || 0;
+    const sb = isSeries ? CS.storage.getSeasonBreakdown(item) : null;
+    const activeS = sb?.activeSeason;
+    const total = sb ? sb.totalEpisodes : Number(item.totalEpisodes) || 0;
+    const watched = sb ? sb.watchedEpisodes : Number(item.watchedEpisodes) || 0;
     const remaining = total > 0 ? Math.max(0, total - watched) : null;
-    const pct = total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
+    const pct = activeS ? activeS.pct : total > 0 ? Math.min(100, Math.round((watched / total) * 100)) : 0;
     const hasUpcoming = item.nextEpisodeDate && item.nextEpisodeDate >= new Date().toISOString().slice(0, 10);
 
     const metaParts = [];
     if (item.year) metaParts.push(item.year);
-    if (item.genres?.length) metaParts.push(item.genres[0]);
+    if (isSeries && sb?.totalSeasons) metaParts.push(`${sb.totalSeasons} ${sb.totalSeasons === 1 ? "Season" : "Seasons"}`);
+    else if (item.genres?.length) metaParts.push(item.genres[0]);
     else if (item.runtime) metaParts.push(formatRuntime(item.runtime));
 
     const trackerHtml = isSeries
@@ -553,8 +622,8 @@
         <div class="ep-tracker">
           <div class="ep-tracker-top">
             <div>
-              <div class="ep-counts">${watched}${total > 0 ? ` / ${total}` : ""} eps</div>
-              <div class="ep-remaining">${remaining !== null ? (remaining === 0 ? "All caught up!" : `${remaining} remaining`) : "Set total inside"}</div>
+              <div class="ep-counts">${activeS ? `S${activeS.season} · ${activeS.watched}/${activeS.total} eps` : `${watched}${total > 0 ? ` / ${total}` : ""} eps`}</div>
+              <div class="ep-remaining">${activeS ? `${sb.completedSeasons}/${sb.totalSeasons} seasons · ${remaining} left` : remaining !== null ? (remaining === 0 ? "All caught up!" : `${remaining} remaining`) : "Open to load seasons"}</div>
             </div>
             <div class="ep-controls">
               <button type="button" class="ep-btn" data-action="ep-step" data-id="${escapeHtml(item.id)}" data-delta="-1" ${watched <= 0 ? "disabled" : ""}>−</button>
@@ -666,7 +735,7 @@
                     ${d.poster ? `<img class="diary-thumb" src="${escapeHtml(d.poster)}" alt="" data-action="open-library-detail" data-id="${escapeHtml(d.itemId)}" />` : `<div class="diary-thumb" style="background:var(--surface);"></div>`}
                     <div>
                       <div class="diary-title" data-action="open-library-detail" data-id="${escapeHtml(d.itemId)}">
-                        ${escapeHtml(d.title)}${d.rewatch ? `<span class="rewatch-pill">Rewatch</span>` : ""}
+                        ${escapeHtml(d.title)}${d.seasonLabel ? ` <span class="rewatch-pill">${escapeHtml(d.seasonLabel)}</span>` : ""}${d.rewatch ? `<span class="rewatch-pill">Rewatch</span>` : ""}
                       </div>
                       <div class="section-meta">${d.rating ? `★ ${d.rating}/5 · ` : ""}${d.type === "series" ? "Series" : "Movie"}</div>
                       ${d.note ? `<div class="diary-note">${escapeHtml(d.note)}</div>` : ""}

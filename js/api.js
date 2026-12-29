@@ -186,6 +186,7 @@
     const payload = {
       ...mapped,
       totalEpisodes: type === "series" ? episodes.length : 0,
+      seasonsSummary: type === "series" ? buildSeasonsSummary(episodes) : [],
       nextEpisodeDate: nextEp.date,
       nextEpisodeLabel: nextEp.label,
       episodes,
@@ -230,6 +231,56 @@
     return (Array.isArray(data) ? data : []).map((e) => mapTvMazeShow(e.show));
   }
 
+  function buildSeasonsSummary(episodes) {
+    if (!Array.isArray(episodes) || !episodes.length) return [];
+    const counts = new Map();
+    episodes.forEach((ep) => {
+      const s = Number(ep.season) || 1;
+      counts.set(s, (counts.get(s) || 0) + 1);
+    });
+    return Array.from(counts.entries())
+      .sort((a, b) => a[0] - b[0])
+      .map(([season, total]) => ({ season, total }));
+  }
+
+  async function fetchTvMazeByImdb(imdbId) {
+    const cacheKey = `tvmaze:imdb:${imdbId}`;
+    if (metaCache.has(cacheKey)) return metaCache.get(cacheKey);
+    const res = await fetch(
+      `https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(imdbId)}&embed[]=episodes&embed[]=cast`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (!data || !data.id) return null;
+    const rawEps = Array.isArray(data?._embedded?.episodes) ? data._embedded.episodes : [];
+    const cast = Array.isArray(data?._embedded?.cast)
+      ? data._embedded.cast.slice(0, 12).map((c) => c.person?.name).filter(Boolean)
+      : [];
+    const episodes = rawEps
+      .filter((ep) => ep && Number(ep.season) > 0 && Number(ep.number) > 0)
+      .map((ep, idx) => ({
+        numberOverall: idx + 1,
+        season: Number(ep.season),
+        number: Number(ep.number),
+        title: ep.name || `Episode ${ep.number}`,
+        airdate: ep.airdate || "",
+        thumbnail: sanitizeUrl(ep.image?.medium || ep.image?.original || ""),
+        overview: stripHtml(ep.summary || ""),
+      }));
+    const nextEp = findNextUpcomingEpisode(episodes);
+    const payload = {
+      totalEpisodes: episodes.length,
+      seasonsSummary: buildSeasonsSummary(episodes),
+      showStatus: data.status || "",
+      nextEpisodeDate: nextEp.date,
+      nextEpisodeLabel: nextEp.label,
+      cast,
+      episodes,
+    };
+    metaCache.set(cacheKey, payload);
+    return payload;
+  }
+
   async function fetchTvMazeEpisodes(showId) {
     const cacheKey = `tvmaze:eps:${showId}`;
     if (metaCache.has(cacheKey)) return metaCache.get(cacheKey);
@@ -240,18 +291,21 @@
     const cast = Array.isArray(data?._embedded?.cast)
       ? data._embedded.cast.slice(0, 12).map((c) => c.person?.name).filter(Boolean)
       : [];
-    const episodes = rawEps.map((ep, idx) => ({
-      numberOverall: idx + 1,
-      season: ep.season || 1,
-      number: ep.number || idx + 1,
-      title: ep.name || `Episode ${idx + 1}`,
-      airdate: ep.airdate || "",
-      thumbnail: sanitizeUrl(ep.image?.medium || ep.image?.original || ""),
-      overview: stripHtml(ep.summary || ""),
-    }));
+    const episodes = rawEps
+      .filter((ep) => ep && Number(ep.season) > 0 && Number(ep.number) > 0)
+      .map((ep, idx) => ({
+        numberOverall: idx + 1,
+        season: Number(ep.season),
+        number: Number(ep.number),
+        title: ep.name || `Episode ${ep.number}`,
+        airdate: ep.airdate || "",
+        thumbnail: sanitizeUrl(ep.image?.medium || ep.image?.original || ""),
+        overview: stripHtml(ep.summary || ""),
+      }));
     const nextEp = findNextUpcomingEpisode(episodes);
     const payload = {
       totalEpisodes: episodes.length,
+      seasonsSummary: buildSeasonsSummary(episodes),
       showStatus: data.status || "",
       nextEpisodeDate: nextEp.date,
       nextEpisodeLabel: nextEp.label,
@@ -442,10 +496,18 @@
     if (!media) return media;
     let enriched = { ...media, episodes: media.episodes || [] };
     try {
+      // For series, fetch BOTH Cinemeta meta AND TVmaze (via IMDb lookup or showId)
+      // and ALWAYS pick the more complete season/episode list (fixes truncated long shows like Suits!)
+      let bestEpisodes = enriched.episodes || [];
+      let bestSeasons = enriched.seasonsSummary || [];
+
       if (enriched.source === "cinemeta" || enriched.imdbId) {
         const imdb = enriched.imdbId || enriched.sourceId;
         if (imdb && String(imdb).startsWith("tt")) {
-          const cm = await fetchCinemetaMeta(enriched.type, imdb).catch(() => null);
+          const [cm, tv] = await Promise.all([
+            fetchCinemetaMeta(enriched.type, imdb).catch(() => null),
+            enriched.type === "series" ? fetchTvMazeByImdb(imdb).catch(() => null) : Promise.resolve(null),
+          ]);
           if (cm) {
             enriched = {
               ...enriched,
@@ -453,23 +515,40 @@
               poster: enriched.poster || cm.poster,
               backdrop: cm.backdrop || enriched.backdrop,
               summary: cm.summary || enriched.summary,
-              totalEpisodes: cm.totalEpisodes || enriched.totalEpisodes,
-              episodes: cm.episodes?.length ? cm.episodes : enriched.episodes,
             };
+            if (cm.episodes?.length >= bestEpisodes.length) {
+              bestEpisodes = cm.episodes;
+              bestSeasons = cm.seasonsSummary || buildSeasonsSummary(cm.episodes);
+            }
+          }
+          if (tv && tv.episodes?.length > bestEpisodes.length) {
+            // Keep Cinemeta thumbnails if any, otherwise use TVmaze's complete season list
+            bestEpisodes = tv.episodes;
+            bestSeasons = tv.seasonsSummary;
+            enriched.showStatus = tv.showStatus || enriched.showStatus;
+            enriched.nextEpisodeDate = tv.nextEpisodeDate || enriched.nextEpisodeDate;
+            enriched.nextEpisodeLabel = tv.nextEpisodeLabel || enriched.nextEpisodeLabel;
+            if (!enriched.cast?.length && tv.cast?.length) enriched.cast = tv.cast;
           }
         }
       }
 
-      if (enriched.type === "series" && !enriched.episodes.length && enriched.source === "tvmaze" && enriched.sourceId) {
+      if (enriched.type === "series" && enriched.source === "tvmaze" && enriched.sourceId) {
         const tv = await fetchTvMazeEpisodes(enriched.sourceId).catch(() => null);
-        if (tv) {
-          enriched.totalEpisodes = tv.totalEpisodes || enriched.totalEpisodes;
+        if (tv && tv.episodes?.length > bestEpisodes.length) {
+          bestEpisodes = tv.episodes;
+          bestSeasons = tv.seasonsSummary;
           enriched.showStatus = tv.showStatus || enriched.showStatus;
           enriched.nextEpisodeDate = tv.nextEpisodeDate || enriched.nextEpisodeDate;
           enriched.nextEpisodeLabel = tv.nextEpisodeLabel || enriched.nextEpisodeLabel;
-          if (!enriched.cast.length && tv.cast.length) enriched.cast = tv.cast;
-          enriched.episodes = tv.episodes;
+          if (!enriched.cast?.length && tv.cast?.length) enriched.cast = tv.cast;
         }
+      }
+
+      if (enriched.type === "series" && bestEpisodes.length) {
+        enriched.episodes = bestEpisodes;
+        enriched.seasonsSummary = bestSeasons.length ? bestSeasons : buildSeasonsSummary(bestEpisodes);
+        enriched.totalEpisodes = bestEpisodes.length;
       }
 
       if (!enriched.summary || enriched.summary.length < 180) {

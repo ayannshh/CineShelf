@@ -172,8 +172,80 @@
 .review-text { font-size: 0.89rem; line-height: 1.6; color: var(--text-secondary); white-space: pre-line; }
 .review-stars { color: var(--star); font-size: 0.84rem; font-weight: 800; }
 
-/* Season Tabs & Episode Rows */
+/* Season-by-Season Tracker Rows */
+.season-tracker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.season-row-card {
+  display: grid;
+  grid-template-columns: 112px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 11px 13px;
+  border-radius: var(--radius-xs);
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  transition: border-color var(--t-fast), background var(--t-fast);
+}
+
+.season-row-card.active-season {
+  border-color: var(--text-secondary);
+  background: var(--surface-hover);
+}
+
+.season-row-card.completed {
+  border-color: rgba(34, 197, 139, 0.42);
+  background: var(--success-soft);
+}
+
+.season-row-head {
+  cursor: pointer;
+}
+
+.season-row-name {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+.season-row-meta {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.season-row-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.season-row-counts {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+
+.season-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .season-selector-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+
+@media (max-width: 640px) {
+  .season-row-card { grid-template-columns: 1fr; gap: 8px; }
+  .season-row-actions { justify-content: flex-start; flex-wrap: wrap; }
+}
 .episode-grid-list { display: flex; flex-direction: column; gap: 6px; max-height: 440px; overflow-y: auto; padding-right: 4px; }
 
 .ep-rich-item {

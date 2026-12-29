@@ -224,6 +224,49 @@
     return Math.round(clamped * 2) / 2;
   }
 
+  /* ---------------- Season / Episode Key Helpers ---------------- */
+  function makeEpKey(season, number) {
+    return `S${Number(season)}E${Number(number)}`;
+  }
+
+  function buildAllEpKeys(seasonsSummary) {
+    const keys = [];
+    (seasonsSummary || []).forEach((s) => {
+      for (let e = 1; e <= s.total; e++) keys.push(makeEpKey(s.season, e));
+    });
+    return keys;
+  }
+
+  function ensureWatchedKeys(item) {
+    if (Array.isArray(item.watchedEpKeys)) return item.watchedEpKeys.slice();
+    const seasons = Array.isArray(item.seasonsSummary) ? item.seasonsSummary : [];
+    const count = Math.max(0, Math.floor(Number(item.watchedEpisodes) || 0));
+    if (!seasons.length || count === 0) return [];
+    return buildAllEpKeys(seasons).slice(0, count);
+  }
+
+  function getSeasonBreakdown(item) {
+    const seasons = Array.isArray(item?.seasonsSummary) ? item.seasonsSummary : [];
+    if (!seasons.length) {
+      return { seasons: [], totalSeasons: 0, completedSeasons: 0, activeSeason: null, totalEpisodes: Number(item?.totalEpisodes) || 0, watchedEpisodes: Number(item?.watchedEpisodes) || 0 };
+    }
+    const keySet = new Set(ensureWatchedKeys(item));
+    const breakdown = seasons.map((s) => {
+      let watched = 0;
+      for (let e = 1; e <= s.total; e++) {
+        if (keySet.has(makeEpKey(s.season, e))) watched++;
+      }
+      const remaining = Math.max(0, s.total - watched);
+      const pct = s.total > 0 ? Math.min(100, Math.round((watched / s.total) * 100)) : 0;
+      return { season: s.season, total: s.total, watched, remaining, pct, completed: s.total > 0 && watched >= s.total };
+    });
+    const completedSeasons = breakdown.filter((s) => s.completed).length;
+    const activeSeason = breakdown.find((s) => !s.completed) || breakdown[breakdown.length - 1];
+    const totalEpisodes = breakdown.reduce((sum, s) => sum + s.total, 0);
+    const watchedEpisodes = breakdown.reduce((sum, s) => sum + s.watched, 0);
+    return { seasons: breakdown, totalSeasons: breakdown.length, completedSeasons, activeSeason, totalEpisodes, watchedEpisodes };
+  }
+
   function addItem(userId, media) {
     const data = getUserData(userId);
     const existing = data.items.find(
@@ -260,6 +303,8 @@
       awards: media.awards || "",
       trailerUrl: media.trailerUrl || "",
       totalEpisodes,
+      seasonsSummary: media.type === "series" && Array.isArray(media.seasonsSummary) ? media.seasonsSummary : [],
+      watchedEpKeys: [],
       watchedEpisodes: 0,
       status: "plan",
       userRating: 0,
@@ -318,9 +363,81 @@
     return { ok: true, item: next };
   }
 
+  function toggleEpisode(userId, itemId, season, number) {
+    const item = getItem(userId, itemId);
+    if (!item || item.type !== "series") return { ok: false };
+    const keySet = new Set(ensureWatchedKeys(item));
+    const key = makeEpKey(season, number);
+    const nowWatched = !keySet.has(key);
+    if (nowWatched) keySet.add(key);
+    else keySet.delete(key);
+    const watchedEpKeys = Array.from(keySet);
+    const nextTotal = (item.seasonsSummary || []).reduce((sum, s) => sum + s.total, 0) || item.totalEpisodes;
+    const patch = { watchedEpKeys, watchedEpisodes: watchedEpKeys.length, totalEpisodes: nextTotal };
+    const res = updateItem(userId, itemId, patch);
+    return { ...res, watched: nowWatched };
+  }
+
+  function markSeasonWatched(userId, itemId, season, shouldWatch = true) {
+    const item = getItem(userId, itemId);
+    if (!item || item.type !== "series") return { ok: false };
+    const sObj = (item.seasonsSummary || []).find((s) => Number(s.season) === Number(season));
+    if (!sObj) return { ok: false };
+    const keySet = new Set(ensureWatchedKeys(item));
+    for (let e = 1; e <= sObj.total; e++) {
+      const k = makeEpKey(sObj.season, e);
+      if (shouldWatch) keySet.add(k);
+      else keySet.delete(k);
+    }
+    const watchedEpKeys = Array.from(keySet);
+    const nextTotal = (item.seasonsSummary || []).reduce((sum, s) => sum + s.total, 0) || item.totalEpisodes;
+    const res = updateItem(userId, itemId, { watchedEpKeys, watchedEpisodes: watchedEpKeys.length, totalEpisodes: nextTotal });
+    if (shouldWatch && res.ok) {
+      logActivity(getUserById(userId), `finished Season ${season} of ${item.title}`, item.externalKey, item.imdbId);
+    }
+    return res;
+  }
+
+  function stepSeasonEpisode(userId, itemId, season, delta) {
+    const item = getItem(userId, itemId);
+    if (!item || item.type !== "series") return { ok: false };
+    const sObj = (item.seasonsSummary || []).find((s) => Number(s.season) === Number(season));
+    if (!sObj) return stepEpisodes(userId, itemId, delta);
+    const keySet = new Set(ensureWatchedKeys(item));
+    if (delta > 0) {
+      for (let e = 1; e <= sObj.total; e++) {
+        const k = makeEpKey(sObj.season, e);
+        if (!keySet.has(k)) { keySet.add(k); break; }
+      }
+    } else if (delta < 0) {
+      for (let e = sObj.total; e >= 1; e--) {
+        const k = makeEpKey(sObj.season, e);
+        if (keySet.has(k)) { keySet.delete(k); break; }
+      }
+    }
+    const watchedEpKeys = Array.from(keySet);
+    const nextTotal = (item.seasonsSummary || []).reduce((sum, s) => sum + s.total, 0) || item.totalEpisodes;
+    return updateItem(userId, itemId, { watchedEpKeys, watchedEpisodes: watchedEpKeys.length, totalEpisodes: nextTotal });
+  }
+
   function stepEpisodes(userId, itemId, delta) {
     const item = getItem(userId, itemId);
     if (!item || item.type !== "series") return { ok: false };
+    const seasons = Array.isArray(item.seasonsSummary) ? item.seasonsSummary : [];
+    if (seasons.length) {
+      const allKeys = buildAllEpKeys(seasons);
+      const keySet = new Set(ensureWatchedKeys(item));
+      if (delta > 0) {
+        const nextKey = allKeys.find((k) => !keySet.has(k));
+        if (nextKey) keySet.add(nextKey);
+      } else if (delta < 0) {
+        const rev = [...allKeys].reverse();
+        const lastKey = rev.find((k) => keySet.has(k));
+        if (lastKey) keySet.delete(lastKey);
+      }
+      const watchedEpKeys = Array.from(keySet);
+      return updateItem(userId, itemId, { watchedEpKeys, watchedEpisodes: watchedEpKeys.length, totalEpisodes: allKeys.length });
+    }
     const nextWatched = Math.max(
       0,
       item.totalEpisodes > 0
@@ -453,7 +570,7 @@
       .sort((a, b) => String(b.watchedDate).localeCompare(String(a.watchedDate)) || String(b.createdAt).localeCompare(String(a.createdAt)));
   }
 
-  function addDiaryEntry(userId, item, { watchedDate, rewatch, note }) {
+  function addDiaryEntry(userId, item, { watchedDate, seasonLabel, rewatch, note }) {
     if (!item) return { ok: false };
     const data = getUserData(userId);
     const entry = {
@@ -462,6 +579,7 @@
       externalKey: item.externalKey,
       imdbId: item.imdbId || "",
       title: item.title,
+      seasonLabel: seasonLabel ? String(seasonLabel).slice(0, 24) : "",
       type: item.type,
       poster: item.poster || "",
       rating: item.userRating || 0,
@@ -474,7 +592,7 @@
     saveUserData(userId, data);
     logActivity(
       getUserById(userId),
-      `${entry.rewatch ? "rewatched" : "logged"} ${item.title} in Diary`,
+      `${entry.rewatch ? "rewatched" : "logged"} ${item.title}${entry.seasonLabel ? ` (${entry.seasonLabel})` : ""} in Diary`,
       item.externalKey,
       item.imdbId
     );
@@ -589,6 +707,12 @@
     getFavorites,
     addItem,
     updateItem,
+    makeEpKey,
+    ensureWatchedKeys,
+    getSeasonBreakdown,
+    toggleEpisode,
+    markSeasonWatched,
+    stepSeasonEpisode,
     stepEpisodes,
     toggleFavorite,
     reorderFavorite,

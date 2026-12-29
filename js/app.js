@@ -448,7 +448,16 @@
 
     if (trackedItem) {
       const patch = {};
-      if (enriched.totalEpisodes > 0 && !trackedItem.totalEpisodes) patch.totalEpisodes = enriched.totalEpisodes;
+      if (enriched.seasonsSummary?.length) {
+        const oldCount = (trackedItem.seasonsSummary || []).reduce((sum, s) => sum + s.total, 0);
+        const newCount = enriched.seasonsSummary.reduce((sum, s) => sum + s.total, 0);
+        if (newCount > oldCount || !trackedItem.seasonsSummary?.length) {
+          patch.seasonsSummary = enriched.seasonsSummary;
+          patch.totalEpisodes = newCount;
+        }
+      } else if (enriched.totalEpisodes > (trackedItem.totalEpisodes || 0)) {
+        patch.totalEpisodes = enriched.totalEpisodes;
+      }
       if (enriched.backdrop && !trackedItem.backdrop) patch.backdrop = enriched.backdrop;
       if (enriched.imdbId && !trackedItem.imdbId) patch.imdbId = enriched.imdbId;
       if (enriched.cast?.length && !trackedItem.cast?.length) patch.cast = enriched.cast;
@@ -679,6 +688,20 @@
     $("#diary-date-input").value = new Date().toISOString().slice(0, 10);
     $("#diary-rewatch-input").checked = false;
     $("#diary-note-input").value = "";
+
+    const seasonGroup = $("#diary-season-group");
+    const seasonSel = $("#diary-season-select");
+    const seasons = item.type === "series" && Array.isArray(item.seasonsSummary) ? item.seasonsSummary : [];
+    if (seasons.length) {
+      seasonGroup.classList.remove("hidden");
+      seasonSel.innerHTML =
+        `<option value="">Full Series</option>` +
+        seasons.map((s) => `<option value="Season ${s.season}">Season ${s.season} (${s.total} eps)</option>`).join("");
+    } else {
+      seasonGroup.classList.add("hidden");
+      seasonSel.innerHTML = "";
+    }
+
     openModal("diary-modal");
   }
 
@@ -883,6 +906,7 @@
       if (!item) return;
       storage.addDiaryEntry(state.user.id, item, {
         watchedDate: $("#diary-date-input").value,
+        seasonLabel: $("#diary-season-select")?.value || "",
         rewatch: $("#diary-rewatch-input").checked,
         note: $("#diary-note-input").value,
       });
@@ -1115,6 +1139,24 @@
         }
         case "ep-step":
           if (storage.stepEpisodes(state.user.id, id, Number(delta)).ok) refreshCurrentView();
+          break;
+        case "toggle-episode":
+          if (storage.toggleEpisode(state.user.id, id, Number(season), Number(ep)).ok) refreshCurrentView();
+          break;
+        case "season-step":
+          if (storage.stepSeasonEpisode(state.user.id, id, Number(season), Number(delta)).ok) refreshCurrentView();
+          break;
+        case "mark-season":
+          if (storage.markSeasonWatched(state.user.id, id, Number(season), true).ok) {
+            showToast(`Marked Season ${season} watched!`, "success");
+            refreshCurrentView();
+          }
+          break;
+        case "reset-season":
+          if (storage.markSeasonWatched(state.user.id, id, Number(season), false).ok) {
+            showToast(`Reset Season ${season}.`, "info");
+            refreshCurrentView();
+          }
           break;
         case "mark-all-eps": {
           const item = storage.getItem(state.user.id, id);
